@@ -110,7 +110,7 @@ adb shell am start -W -n "$package/.MainActivity"
 main_has_focus() {
     local windows
     windows=$(adb shell dumpsys window)
-    grep 'mCurrentFocus=' <<< "$windows" | grep -F "$package/.MainActivity" >/dev/null
+    grep 'mCurrentFocus=' <<< "$windows" | grep -E "$package/(\\.|$package\\.)MainActivity" >/dev/null
 }
 for attempt in {1..20}; do
     if main_has_focus && ! has_blocker; then
