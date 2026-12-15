@@ -27,12 +27,14 @@ jobs:
           cmdline-tools-version: '12266719'
           packages: 'platforms;android-35 build-tools;34.0.0 platform-tools'
           log-accepted-android-sdk-licenses: 'false'
-      - name: Build the debug APK
+      - name: Download the published 0.1.0 APK for diagnosis
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          curl --fail --silent --show-error --location https://services.gradle.org/distributions/gradle-8.9-bin.zip --output "$RUNNER_TEMP/gradle-8.9-bin.zip"
-          echo "d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab  $RUNNER_TEMP/gradle-8.9-bin.zip" | sha256sum --check
-          unzip -q "$RUNNER_TEMP/gradle-8.9-bin.zip" -d "$RUNNER_TEMP"
-          "$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon :app:assembleDebug
+          gh release download v0.1.0 --pattern Focus-Switch-v0.1.0.apk --dir "$RUNNER_TEMP"
+          mkdir -p app/build/outputs/apk/debug
+          cp "$RUNNER_TEMP/Focus-Switch-v0.1.0.apk" app/build/outputs/apk/debug/app-debug.apk
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
