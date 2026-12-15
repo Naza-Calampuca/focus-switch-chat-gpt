@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: focus-switch-apk-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -115,5 +115,5 @@ jobs:
           gh release create v0.1.1 dist/Focus-Switch-v0.1.1.apk \
             --target "$GITHUB_SHA" \
             --title "Focus Switch 0.1.1" \
-            --notes "Android test build with a symbol-only widget and updated app detection. This release checks launch and mode behavior on an Android 15 emulator before publication. Open Focus Switch and enable its Accessibility service, then add the widget from your home screen. The APK uses a debug signing key. Galaxy A17 and YouTube behavior require device testing."
+            --notes "Fixes a startup crash, improves app detection, and uses symbols inside the widget switch without a caption. This release checks launch and mode behavior on an Android 15 emulator before publication. Open Focus Switch and enable its Accessibility service, then add the widget from your home screen. The APK uses a debug signing key. Galaxy A17 and YouTube behavior require device testing."
 
