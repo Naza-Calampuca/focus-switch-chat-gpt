@@ -1,20 +1,103 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
 package=app.focusswitch.android
+service="$package/$package.FocusService"
+target=$(adb shell pm list packages | tr -d '\r' | cut -d: -f2 |
+    awk '/^com\.(google\.)?android\.(deskclock|calendar|calculator2|calculator)$/ && !found++ {print}')
+if [[ -z "$target" ]]; then
+    echo "No Clock, Calendar, or Calculator app is available for the blocking test." >&2
+    exit 1
+fi
+
 trap 'adb logcat -b crash -d' EXIT
-adb install app/build/outputs/apk/debug/app-debug.apk
+adb install "${APK_PATH:-app/build/outputs/apk/debug/app-debug.apk}"
 adb logcat -c
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
+
+# Seed a selected app in the debug build, then exercise actual UI and service behavior.
+adb shell "run-as $package mkdir -p shared_prefs"
+adb shell "run-as $package tee shared_prefs/focus.xml" >/dev/null <<PREFS
+<?xml version="1.0" encoding="utf-8"?>
+<map><set name="blocked"><string>$target</string></set></map>
+PREFS
 adb shell am start -W -n "$package/.MainActivity"
-for attempt in {1..8}; do
+
+dump_screen() {
     adb shell uiautomator dump /sdcard/focus.xml >/dev/null
-    if adb shell cat /sdcard/focus.xml | grep -F 'text="Focus Switch"' >/dev/null; then
-        echo "Focus Switch main screen is visible"
-        exit 0
+    adb pull /sdcard/focus.xml "$RUNNER_TEMP/focus.xml" >/dev/null
+}
+
+wait_for_text() {
+    local value=$1
+    for attempt in {1..8}; do
+        if dump_screen && grep -F "text=\"$value\"" "$RUNNER_TEMP/focus.xml" >/dev/null; then
+            return 0
+        fi
+        sleep 1
+    done
+    echo "Did not find screen text: $value" >&2
+    return 1
+}
+
+tap_switch() {
+    dump_screen
+    local point
+    point=$(python3 - "$RUNNER_TEMP/focus.xml" <<'PY'
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+nodes = ET.parse(sys.argv[1]).iter("node")
+switch = next(node for node in nodes
+              if node.get("class") == "android.widget.Switch" and node.get("content-desc") == "Work Mode")
+left, top, right, bottom = map(int, re.findall(r"\d+", switch.attrib["bounds"]))
+print((left + right) // 2, (top + bottom) // 2)
+PY
+)
+    read -r x y <<< "$point"
+    adb shell input tap "$x" "$y"
+}
+
+has_blocker() {
+    local windows
+    windows=$(adb shell dumpsys window windows)
+    grep -F 'Focus Switch blocker' <<< "$windows" >/dev/null
+}
+
+wait_for_text "Focus Switch"
+wait_for_text "Free Time"
+echo "Cold launch passed with Accessibility disabled"
+
+adb shell settings put secure enabled_accessibility_services "$service"
+adb shell settings put secure accessibility_enabled 1
+adb shell am start -W -n "$package/.MainActivity"
+tap_switch
+wait_for_text "Protection active"
+adb shell monkey -p "$target" -c android.intent.category.LAUNCHER 1
+blocked=false
+for attempt in {1..15}; do
+    if has_blocker; then
+        blocked=true
+        break
     fi
-    sleep 2
+    sleep 1
 done
-echo "Focus Switch main screen did not render" >&2
-adb shell dumpsys activity activities | grep 'ResumedActivity' || true
-exit 1
+if [[ "$blocked" != true ]]; then
+    echo "Work Mode did not block the selected app: $target" >&2
+    exit 1
+fi
+echo "Work Mode blocked $target"
+
+adb shell am start -W -n "$package/.MainActivity"
+wait_for_text "Focus Switch"
+tap_switch
+wait_for_text "Protection paused"
+adb shell monkey -p "$target" -c android.intent.category.LAUNCHER 1
+sleep 2
+if has_blocker; then
+    echo "Free Time left the blocker visible" >&2
+    exit 1
+fi
+echo "Free Time let $target open"

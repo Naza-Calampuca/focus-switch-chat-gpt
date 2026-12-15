@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.provider.Settings
 import android.service.quicksettings.TileService
 
@@ -69,8 +70,10 @@ object FocusState {
     fun protectedApps(context: Context): Set<String> {
         val pm = context.packageManager
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        val dialer = context.getSystemService(android.telecom.TelecomManager::class.java)?.defaultDialerPackage
+        val call = Intent(Intent.ACTION_DIAL, Uri.parse("tel:"))
+        val dialers = pm.queryIntentActivities(call, PackageManager.MATCH_ALL)
+            .map { it.activityInfo.packageName }
         return protectedPackages + pm.queryIntentActivities(home, PackageManager.MATCH_ALL)
-            .map { it.activityInfo.packageName } + setOfNotNull(dialer, context.packageName, YOUTUBE)
+            .map { it.activityInfo.packageName } + dialers + setOf(context.packageName, YOUTUBE)
     }
 }

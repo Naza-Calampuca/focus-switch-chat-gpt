@@ -302,10 +302,10 @@ class MainActivity : Activity() {
                 }.setNegativeButton("Cancel", null).show()
         }, 8)
         ui.add(body, ui.text("Home screen widget", 18f, bold = true), 22)
-        ui.add(body, ui.text("Touch and hold a blank spot on the home screen. Open Widgets, find Focus Switch, then tap Add. An exclamation mark means Accessibility is unavailable.", 15f, ui.muted), 4)
+        ui.add(body, ui.text("Touch and hold a blank spot on the home screen. Open Widgets, find Focus Switch, then tap Add. A lock marks Work Mode, a moon marks Free Time, and an exclamation mark means Accessibility is unavailable.", 15f, ui.muted), 4)
         ui.add(body, ui.text("Quick Settings tile", 18f, bold = true), 20)
         ui.add(body, ui.text("Swipe down twice, tap Edit, and add Focus Switch from the available buttons.", 15f, ui.muted), 4)
-        ui.add(body, ui.text("Focus Switch 0.1.0", 14f, ui.muted), 24)
+        ui.add(body, ui.text("Focus Switch 0.1.1", 14f, ui.muted), 24)
         body.isFocusableInTouchMode = true
         body.requestFocus()
     }

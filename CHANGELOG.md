@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Use a lock or moon inside the switch and remove the widget caption.
+- Recheck the foreground app after accessibility window transitions.
+- Exercise launch, Work Mode blocking, and Free Time behavior on an Android emulator before publishing.
+
 ## 0.1.0
 
 - Add persistent Work Mode and Free Time with shared state across the app, widget, and Quick Settings tile.

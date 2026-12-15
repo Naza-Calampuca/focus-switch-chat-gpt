@@ -22,6 +22,7 @@ class FocusService : AccessibilityService() {
     private data class Gate(val app: String, val screen: YouTubeScreen? = null, val canSearch: Boolean = false)
     private val handler = Handler(Looper.getMainLooper())
     private val refresh = Runnable { evaluate() }
+    private val settleWindow = Runnable { evaluate() }
     private val inspector = YouTubeInspector()
     private var displayedGate: Gate? = null
     private var overlay: View? = null
@@ -49,6 +50,7 @@ class FocusService : AccessibilityService() {
         } else 0
         serviceInfo = info
         handler.removeCallbacks(refresh)
+        handler.removeCallbacks(settleWindow)
         searchOpening = false
         if (!FocusState.work(this)) hide() else evaluate()
     }
@@ -59,14 +61,12 @@ class FocusService : AccessibilityService() {
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOWS_CHANGED,
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
-                if (origin != packageName) {
-                    if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-                        origin != null && origin != FocusState.YOUTUBE && origin != displayedGate?.app
-                    ) hide()
-                    if (!searchOpening) {
-                        handler.removeCallbacks(refresh)
-                        evaluate()
-                    }
+                if (origin != packageName && !searchOpening) {
+                    handler.removeCallbacks(refresh)
+                    evaluate()
+                    // Android can dispatch the window event before publishing its active root.
+                    handler.removeCallbacks(settleWindow)
+                    handler.postDelayed(settleWindow, 140)
                 }
             }
             else -> if (origin == FocusState.YOUTUBE && !searchOpening && !handler.hasCallbacksCompat(refresh)) {
@@ -90,10 +90,8 @@ class FocusService : AccessibilityService() {
     private fun foregroundRoot(): AccessibilityNodeInfo? {
         val active = rootInActiveWindow
         if (active != null && active.packageName?.toString() != packageName) return active
-        if (active == null && overlay == null) return null
-        // An accessibility overlay can become the active window itself.
-        val currentWindows = windows
-        val top = currentWindows.filter {
+        // The active root may be unavailable during transitions or belong to our overlay.
+        val top = windows.filter {
             it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && (it.isActive || it.isFocused)
         }.maxByOrNull { it.layer }
         return top?.root
@@ -157,6 +155,7 @@ class FocusService : AccessibilityService() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         )
+        params.setTitle("Focus Switch blocker")
         if (Build.VERSION.SDK_INT >= 30) {
             params.setFitInsetsTypes(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
         }
