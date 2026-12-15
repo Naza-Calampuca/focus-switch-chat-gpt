@@ -61,7 +61,7 @@ class FocusService : AccessibilityService() {
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOWS_CHANGED,
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
-                if (origin != packageName && !searchOpening) {
+                if (!searchOpening) {
                     handler.removeCallbacks(refresh)
                     evaluate()
                     // Android can dispatch the window event before publishing its active root.
