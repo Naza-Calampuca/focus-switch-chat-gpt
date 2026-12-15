@@ -41,8 +41,7 @@ wait_for_text() {
     return 1
 }
 
-tap_switch() {
-    dump_screen
+record_switch_position() {
     local point
     point=$(python3 - "$RUNNER_TEMP/focus.xml" <<'PY'
 import re
@@ -56,8 +55,21 @@ left, top, right, bottom = map(int, re.findall(r"\d+", switch.attrib["bounds"]))
 print((left + right) // 2, (top + bottom) // 2)
 PY
 )
-    read -r x y <<< "$point"
-    adb shell input tap "$x" "$y"
+    read -r switch_x switch_y <<< "$point"
+}
+
+check_mode() {
+    local expected=$1
+    for attempt in {1..8}; do
+        local prefs
+        prefs=$(adb shell run-as "$package" cat shared_prefs/focus.xml)
+        if grep -F "name=\"work\" value=\"$expected\"" <<< "$prefs" >/dev/null; then
+            return 0
+        fi
+        sleep 1
+    done
+    echo "The switch did not set Work Mode to $expected" >&2
+    return 1
 }
 
 has_blocker() {
@@ -68,13 +80,15 @@ has_blocker() {
 
 wait_for_text "Focus Switch"
 wait_for_text "Free Time"
+record_switch_position
 echo "Cold launch passed with Accessibility disabled"
 
 adb shell settings put secure enabled_accessibility_services "$service"
 adb shell settings put secure accessibility_enabled 1
-adb shell am start -W -n "$package/.MainActivity"
-tap_switch
-wait_for_text "Protection active"
+# UI Automator can suspend other accessibility services during a dump.
+sleep 2
+adb shell input tap "$switch_x" "$switch_y"
+check_mode true
 adb shell monkey -p "$target" -c android.intent.category.LAUNCHER 1
 blocked=false
 for attempt in {1..15}; do
@@ -86,14 +100,15 @@ for attempt in {1..15}; do
 done
 if [[ "$blocked" != true ]]; then
     echo "Work Mode did not block the selected app: $target" >&2
+    adb shell dumpsys accessibility | grep -iE 'focusswitch|bound services|binding services' || true
+    adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp|Focus Switch blocker' || true
     exit 1
 fi
 echo "Work Mode blocked $target"
 
 adb shell am start -W -n "$package/.MainActivity"
-wait_for_text "Focus Switch"
-tap_switch
-wait_for_text "Protection paused"
+adb shell input tap "$switch_x" "$switch_y"
+check_mode false
 adb shell monkey -p "$target" -c android.intent.category.LAUNCHER 1
 sleep 2
 if has_blocker; then
