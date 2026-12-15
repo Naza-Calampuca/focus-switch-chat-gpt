@@ -107,16 +107,24 @@ fi
 echo "Work Mode blocked $target"
 
 adb shell am start -W -n "$package/.MainActivity"
-for attempt in {1..12}; do
-    if ! has_blocker; then
+main_has_focus() {
+    local windows
+    windows=$(adb shell dumpsys window)
+    grep 'mCurrentFocus=' <<< "$windows" | grep -F "$package/.MainActivity" >/dev/null
+}
+for attempt in {1..20}; do
+    if main_has_focus && ! has_blocker; then
         break
     fi
     sleep 0.5
 done
-if has_blocker; then
-    echo "The blocker did not clear when returning to Focus Switch" >&2
+if ! main_has_focus || has_blocker; then
+    echo "Focus Switch did not regain input focus after leaving the blocked app" >&2
+    adb shell dumpsys window | grep -E 'mCurrentFocus|Focus Switch blocker' || true
     exit 1
 fi
+# Wait for the returned task to finish its input transition before tapping.
+sleep 1
 adb shell input tap "$switch_x" "$switch_y"
 check_mode false
 adb shell monkey -p "$target" -c android.intent.category.LAUNCHER 1
