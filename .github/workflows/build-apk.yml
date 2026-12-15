@@ -24,12 +24,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
       - name: Prepare the Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: '12266719'
+          packages: 'platforms;android-35 build-tools;34.0.0'
+          log-accepted-android-sdk-licenses: 'false'
       - name: Prepare Gradle
         run: |
           curl --fail --silent --show-error --location \
