@@ -86,7 +86,7 @@ internal class Ui(val context: Context) {
 }
 
 internal fun blockPanel(
-    context: Context, title: String, message: String, actionLabel: String?, action: (() -> Unit)?,
+    context: Context, title: String, message: String,
     returnToWork: () -> Unit
 ): View {
     val ui = Ui(context)
@@ -100,8 +100,7 @@ internal fun blockPanel(
             ui.add(this, icon, 0)
             ui.add(this, ui.text(title, 26f, bold = true), 8)
             ui.add(this, ui.text(message, 17f, ui.muted), 12)
-            if (actionLabel != null && action != null) ui.add(this, ui.button(actionLabel, true, action), 22)
-            ui.add(this, ui.button("Return to work", action == null, returnToWork), if (action == null) 22 else 8)
+            ui.add(this, ui.button("Return to work", true, returnToWork), 22)
         }
         val center = FrameLayout(context)
         center.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,

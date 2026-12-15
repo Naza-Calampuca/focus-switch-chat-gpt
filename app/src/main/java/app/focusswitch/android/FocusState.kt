@@ -14,9 +14,6 @@ object FocusState {
     const val WORK = "work"
     const val BLOCKED = "blocked"
     const val MESSAGE = "message"
-    const val HOME = "youtube_home"
-    const val SHORTS = "youtube_shorts"
-    const val EXPLORE = "youtube_explore"
     internal val uiListeners = mutableSetOf<() -> Unit>()
 
     private val defaults = setOf(
@@ -50,7 +47,7 @@ object FocusState {
     fun toggle(context: Context) = setWork(context, !work(context))
     fun message(context: Context) = prefs(context).getString(MESSAGE, DEFAULT_MESSAGE) ?: DEFAULT_MESSAGE
     fun blocked(context: Context) = prefs(context).getStringSet(BLOCKED, defaults).orEmpty().toSet()
-    fun restriction(context: Context, key: String) = prefs(context).getBoolean(key, key != EXPLORE)
+    internal fun blocksPackage(app: String, selected: Set<String>) = app == YOUTUBE || app in selected
 
     fun isConnected(context: Context) = FocusService.connected && isEnabled(context)
 
@@ -74,6 +71,6 @@ object FocusState {
         val dialers = pm.queryIntentActivities(call, PackageManager.MATCH_ALL)
             .map { it.activityInfo.packageName }
         return protectedPackages + pm.queryIntentActivities(home, PackageManager.MATCH_ALL)
-            .map { it.activityInfo.packageName } + dialers + setOf(context.packageName, YOUTUBE)
+            .map { it.activityInfo.packageName } + dialers + context.packageName
     }
 }

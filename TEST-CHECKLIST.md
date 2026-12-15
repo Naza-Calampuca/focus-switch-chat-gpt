@@ -1,10 +1,8 @@
-# Focus Switch 0.1.0 testing checklist
-
-Status at delivery. The source archive and its XML structure were checked in the workspace. Android compilation, unit tests, emulator tests, and Galaxy A17 tests are pending.
+# Focus Switch 0.1.2 testing checklist
 
 ## Automated unit tests
 
-- [ ] Run `testDebugUnitTest` through the Windows build script. Confirm the tests cover priority between YouTube search, results, Home, normal videos, and Shorts, the English and Spanish navigation labels, and the unknown-screen fallback.
+- [ ] Run `testDebugUnitTest` through the Windows build script. Confirm YouTube is covered even with a preexisting selection that omits it, selected apps still match, and other apps stay available.
 - [ ] Run `lintDebug` and review findings with the SDK installed.
 
 ## Emulator smoke tests
@@ -33,14 +31,5 @@ Use an API 35 or newer emulator. Use the Galaxy for One UI behavior and YouTube 
 
 ## YouTube verification on the Galaxy A17
 
-Repeat in English and Spanish. Record the exact screen and the action that preceded unexpected behavior.
-
-- [ ] Launch YouTube Home in Work Mode. Check that the recognized Home screen shows a gate and Search YouTube opens the native search UI.
-- [ ] Type a tutorial query. Check suggestions, search results, and opening a normal video.
-- [ ] Use playback controls, expand the description, enter and exit full screen, rotate the phone, and return to search results.
-- [ ] Open a normal video through a direct link from another app. Confirm playback remains accessible.
-- [ ] Attempt to open Shorts from the bottom tab and from a direct Shorts link. Record any route that stays open.
-- [ ] Enable Explore and Trending filtering. Test any available entry points and record unsupported routes.
-- [ ] With a gate showing, turn off Work Mode from Quick Settings. Confirm normal feeds and Shorts become usable immediately.
-- [ ] Confirm that video recommendations, Shorts shelves, and end screens behave normally in this release.
-
+- [ ] While in Work Mode, launch YouTube from the home screen, then try a video and a Shorts link that open the app. Confirm the standard blocker appears each time.
+- [ ] Switch to Free Time and repeat. Confirm the app and its links open normally.

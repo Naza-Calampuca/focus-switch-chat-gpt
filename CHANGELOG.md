@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- Block the entire native YouTube app in Work Mode, including links that open it.
+- Use the same blocking screen for YouTube and selected apps.
+
 ## 0.1.1
 
 - Use a lock or moon inside the switch and remove the widget caption.

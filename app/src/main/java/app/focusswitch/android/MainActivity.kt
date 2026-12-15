@@ -21,7 +21,7 @@ import android.widget.TextView
 import android.widget.Toast
 
 class MainActivity : Activity() {
-    private enum class Screen { MAIN, APPS, YOUTUBE, SETTINGS, PREVIEW }
+    private enum class Screen { MAIN, APPS, SETTINGS, PREVIEW }
     private lateinit var ui: Ui
     private var screen = Screen.MAIN
     private var modeLabel: TextView? = null
@@ -39,7 +39,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         ui = Ui(this)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        show(savedInstanceState?.getString("screen")?.let { Screen.valueOf(it) } ?: Screen.MAIN)
+        show(Screen.entries.firstOrNull { it.name == savedInstanceState?.getString("screen") } ?: Screen.MAIN)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -80,7 +80,7 @@ class MainActivity : Activity() {
         setupButton = null
         animatedSwitch = null
         if (next == Screen.PREVIEW) {
-            install(blockPanel(this, "Blocked app", FocusState.message(this), null, null) { show(Screen.SETTINGS) })
+            install(blockPanel(this, "Blocked app", FocusState.message(this)) { show(Screen.SETTINGS) })
             return
         }
         val body = ui.column().apply { setPadding(ui.dp(22), ui.dp(16), ui.dp(22), ui.dp(24)) }
@@ -88,7 +88,6 @@ class MainActivity : Activity() {
         when (next) {
             Screen.MAIN -> main(body)
             Screen.APPS -> apps(body)
-            Screen.YOUTUBE -> youtube(body)
             Screen.SETTINGS -> settings(body)
             Screen.PREVIEW -> Unit
         }
@@ -142,7 +141,7 @@ class MainActivity : Activity() {
         val installed = installedApps().count { it.id in FocusState.blocked(this) }
         val appCount = if (installed == 1) "1 selected app" else "$installed selected apps"
         ui.add(body, ui.button("Blocked apps · $appCount") { show(Screen.APPS) }, 20)
-        ui.add(body, ui.button("YouTube Focus Mode") { show(Screen.YOUTUBE) }, 8)
+        ui.add(body, ui.text("YouTube is always blocked in Work Mode.", 14f, ui.muted), 8)
         ui.add(body, ui.button("Settings and message") { show(Screen.SETTINGS) }, 8)
     }
 
@@ -170,7 +169,7 @@ class MainActivity : Activity() {
         val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val protected = FocusState.protectedApps(this)
         return packageManager.queryIntentActivities(launch, 0)
-            .filterNot { it.activityInfo.packageName in protected }
+            .filterNot { it.activityInfo.packageName in protected || it.activityInfo.packageName == FocusState.YOUTUBE }
             .map { AppEntry(it.activityInfo.packageName, it.loadLabel(packageManager).toString(), it) }
             .distinctBy { it.id }
             .sortedBy { it.label.lowercase() }
@@ -240,17 +239,6 @@ class MainActivity : Activity() {
         body.requestFocus()
     }
 
-    @Suppress("UseSwitchCompatOrMaterialXml")
-    private fun youtube(body: LinearLayout) {
-        ui.add(body, ui.text("YouTube Focus Mode", 29f, bold = true))
-        ui.add(body, ui.text("Experimental. Restrictions depend on the controls exposed by your version of YouTube. Recognized search and normal playback screens stay available.", 15f, ui.muted))
-        ui.add(body, option("Block Home feed", FocusState.HOME, true))
-        ui.add(body, option("Block Shorts", FocusState.SHORTS, true), 4)
-        ui.add(body, option("Block Explore and Trending", FocusState.EXPLORE, false), 4)
-        ui.add(body, ui.text("Video recommendations", 18f, bold = true), 20)
-        ui.add(body, ui.text("Unavailable in v0.1.0. This includes Shorts shelves and end screens.", 15f, ui.muted), 4)
-    }
-
     private fun option(label: String, key: String, default: Boolean) = Switch(this).apply {
         text = label
         textSize = 16f
@@ -305,7 +293,7 @@ class MainActivity : Activity() {
         ui.add(body, ui.text("Touch and hold a blank spot on the home screen. Open Widgets, find Focus Switch, then tap Add. A lock marks Work Mode, a moon marks Free Time, and an exclamation mark means Accessibility is unavailable.", 15f, ui.muted), 4)
         ui.add(body, ui.text("Quick Settings tile", 18f, bold = true), 20)
         ui.add(body, ui.text("Swipe down twice, tap Edit, and add Focus Switch from the available buttons.", 15f, ui.muted), 4)
-        ui.add(body, ui.text("Focus Switch 0.1.1", 14f, ui.muted), 24)
+        ui.add(body, ui.text("Focus Switch 0.1.2", 14f, ui.muted), 24)
         body.isFocusableInTouchMode = true
         body.requestFocus()
     }
@@ -313,7 +301,7 @@ class MainActivity : Activity() {
     private fun permissionHelp() {
         AlertDialog.Builder(this)
             .setTitle("Enable Accessibility")
-            .setMessage("Focus Switch uses Accessibility to identify the foreground app and recognize YouTube screens. It uses that information locally to show your blocking screen. Open Accessibility, choose Installed apps, then turn on Focus Switch.")
+            .setMessage("Focus Switch uses Accessibility to identify the foreground app. It uses that information locally to show your blocking screen. Open Accessibility, choose Installed apps, then turn on Focus Switch.")
             .setPositiveButton("Open Accessibility") { _, _ -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             .setNegativeButton("Cancel", null)
             .show()

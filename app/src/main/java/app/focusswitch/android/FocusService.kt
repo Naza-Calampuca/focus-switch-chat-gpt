@@ -19,14 +19,10 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 
 class FocusService : AccessibilityService() {
-    private data class Gate(val app: String, val screen: YouTubeScreen? = null, val canSearch: Boolean = false)
     private val handler = Handler(Looper.getMainLooper())
-    private val refresh = Runnable { evaluate() }
     private val settleWindow = Runnable { evaluate() }
-    private val inspector = YouTubeInspector()
-    private var displayedGate: Gate? = null
+    private var displayedApp: String? = null
     private var overlay: View? = null
-    private var searchOpening = false
     private var started = false
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == FocusState.MESSAGE || key == "theme") hide()
@@ -45,40 +41,19 @@ class FocusService : AccessibilityService() {
     private fun syncEvents() {
         val info = serviceInfo ?: return
         info.eventTypes = if (FocusState.work(this)) {
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
-                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_VIEW_SELECTED
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED or AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         } else 0
         serviceInfo = info
-        handler.removeCallbacks(refresh)
         handler.removeCallbacks(settleWindow)
-        searchOpening = false
         if (!FocusState.work(this)) hide() else evaluate()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (!FocusState.work(this)) return
-        val origin = event.packageName?.toString()
-        when (event.eventType) {
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
-                if (!searchOpening) {
-                    handler.removeCallbacks(refresh)
-                    evaluate()
-                    // Android can dispatch the window event before publishing its active root.
-                    handler.removeCallbacks(settleWindow)
-                    handler.postDelayed(settleWindow, 140)
-                }
-            }
-            else -> if (origin == FocusState.YOUTUBE && !searchOpening && !handler.hasCallbacksCompat(refresh)) {
-                handler.postDelayed(refresh, 85)
-            }
-        }
-    }
-
-    private fun Handler.hasCallbacksCompat(callback: Runnable): Boolean {
-        if (Build.VERSION.SDK_INT >= 29) return hasCallbacks(callback)
-        removeCallbacks(callback)
-        return false
+        evaluate()
+        // Android can dispatch the window event before publishing its active root.
+        handler.removeCallbacks(settleWindow)
+        handler.postDelayed(settleWindow, 140)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -104,51 +79,20 @@ class FocusService : AccessibilityService() {
             hide()
             return
         }
-        val root = foregroundRoot()
-        val app = root?.packageName?.toString()
-        if (root == null || app == null) {
-            hide()
-            return
-        }
-        if (app == FocusState.YOUTUBE) {
-            val result = inspector.inspect(root)
-            val restriction = YouTubeRules.restrictionKey(result.screen)
-            if (restriction != null && FocusState.restriction(this, restriction)) {
-                show(Gate(app, result.screen, result.search != null))
-            } else hide()
-            return
-        }
-        if (app in FocusState.blocked(this) && app !in FocusState.protectedApps(this)) {
-            show(Gate(app))
+        val app = foregroundRoot()?.packageName?.toString()
+        if (app != null && FocusState.blocksPackage(app, FocusState.blocked(this)) &&
+            app !in FocusState.protectedApps(this)
+        ) {
+            show(app)
         } else hide()
     }
 
-    private fun show(gate: Gate) {
-        if (displayedGate == gate) return
+    private fun show(app: String) {
+        if (displayedApp == app) return
         hide()
         val manager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val themed = ContextThemeWrapper(this, Ui.themeRes(this))
-        val screen = gate.screen
-        val (title, message) = if (screen == null) {
-            appLabel(gate.app) to FocusState.message(this)
-        } else {
-            val section = when (screen) {
-                YouTubeScreen.SHORTS -> "Shorts"
-                YouTubeScreen.EXPLORE -> "Explore"
-                else -> "Home"
-            }
-            "YouTube $section" to if (gate.canSearch) {
-                "Search for a tutorial in YouTube."
-            } else {
-                "Search isn’t available from this screen. You can open a normal YouTube video from a direct link."
-            }
-        }
-        val view = blockPanel(
-            themed, title, message,
-            if (gate.canSearch) "Search YouTube" else null,
-            if (gate.canSearch) ::openSearch else null,
-            ::returnHome
-        )
+        val view = blockPanel(themed, appLabel(app), FocusState.message(this), ::returnHome)
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -161,29 +105,12 @@ class FocusService : AccessibilityService() {
         }
         try {
             manager.addView(view, params)
-            displayedGate = gate
+            displayedApp = app
             overlay = view
         } catch (_: WindowManager.BadTokenException) {
             // The OS disconnected the accessibility window while it was being added.
         } catch (_: SecurityException) {
             // Accessibility may have been revoked while the view was being created.
-        }
-    }
-
-    private fun openSearch() {
-        val root = foregroundRoot() ?: return
-        if (root.packageName?.toString() != FocusState.YOUTUBE) {
-            hide()
-            return
-        }
-        val search = inspector.inspect(root).search ?: return
-        if (search.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-            searchOpening = true
-            handler.removeCallbacks(refresh)
-            handler.postDelayed({
-                searchOpening = false
-                evaluate()
-            }, 350)
         }
     }
 
@@ -214,7 +141,7 @@ class FocusService : AccessibilityService() {
             }
         }
         overlay = null
-        displayedGate = null
+        displayedApp = null
     }
 
     override fun onInterrupt() {
@@ -236,7 +163,6 @@ class FocusService : AccessibilityService() {
         started = false
         connected = false
         handler.removeCallbacksAndMessages(null)
-        searchOpening = false
         hide()
         FocusState.prefs(this).unregisterOnSharedPreferenceChangeListener(prefsListener)
         FocusState.refreshControls(this)

@@ -50,11 +50,11 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$apk"
           mkdir -p dist
-          cp "$apk" dist/Focus-Switch-v0.1.1.apk
+          cp "$apk" dist/Focus-Switch-v0.1.2.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Focus-Switch-v0.1.1-APK
-          path: dist/Focus-Switch-v0.1.1.apk
+          name: Focus-Switch-v0.1.2-APK
+          path: dist/Focus-Switch-v0.1.2.apk
           if-no-files-found: error
 
   smoke:
@@ -75,7 +75,7 @@ jobs:
           log-accepted-android-sdk-licenses: 'false'
       - uses: actions/download-artifact@v4
         with:
-          name: Focus-Switch-v0.1.1-APK
+          name: Focus-Switch-v0.1.2-APK
           path: dist
       - name: Enable emulator acceleration
         run: |
@@ -90,7 +90,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: APK_PATH=dist/Focus-Switch-v0.1.1.apk bash .github/scripts/smoke-test.sh
+          script: APK_PATH=dist/Focus-Switch-v0.1.2.apk bash .github/scripts/smoke-test.sh
 
   release:
     needs: [build, smoke]
@@ -101,19 +101,19 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Focus-Switch-v0.1.1-APK
+          name: Focus-Switch-v0.1.2-APK
           path: dist
-      - name: Publish first installable build
+      - name: Publish the APK
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if gh release view v0.1.1 >/dev/null 2>&1; then
-            echo "v0.1.1 already exists. This build is available from the Actions artifact."
+          if gh release view v0.1.2 >/dev/null 2>&1; then
+            echo "v0.1.2 already exists. This build is available from the Actions artifact."
             exit 0
           fi
-          gh release create v0.1.1 dist/Focus-Switch-v0.1.1.apk \
+          gh release create v0.1.2 dist/Focus-Switch-v0.1.2.apk \
             --target "$GITHUB_SHA" \
-            --title "Focus Switch 0.1.1" \
-            --notes "Fixes a startup crash, improves app detection, and uses symbols inside the widget switch without a caption. This release checks launch and mode behavior on an Android 15 emulator before publication. Open Focus Switch and enable its Accessibility service, then add the widget from your home screen. The APK uses a debug signing key. Galaxy A17 and YouTube behavior require device testing."
+            --title "Focus Switch 0.1.2" \
+            --notes "Work Mode blocks the entire native YouTube app, including links that open it. Free Time restores access. The APK uses a debug signing key."
 
