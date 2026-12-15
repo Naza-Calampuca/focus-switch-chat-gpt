@@ -109,8 +109,9 @@ class MainActivity : Activity() {
                 WindowInsets.CONSUMED
             } else insets
         }
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
+        setContentView(root)
         if (Build.VERSION.SDK_INT >= 30) {
-            window.setDecorFitsSystemWindows(false)
             window.insetsController?.setSystemBarsAppearance(
                 if (Ui.isDark(this)) 0 else android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
                     android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
@@ -118,7 +119,6 @@ class MainActivity : Activity() {
                     android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             )
         }
-        setContentView(root)
     }
 
     private fun main(body: LinearLayout) {
