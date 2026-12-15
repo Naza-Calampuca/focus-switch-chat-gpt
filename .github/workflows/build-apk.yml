@@ -1,0 +1,78 @@
+name: Build Focus Switch APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: focus-switch-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare the Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
+      - name: Prepare Gradle
+        run: |
+          curl --fail --silent --show-error --location \
+            https://services.gradle.org/distributions/gradle-8.9-bin.zip \
+            --output "$RUNNER_TEMP/gradle-8.9-bin.zip"
+          echo "d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab  $RUNNER_TEMP/gradle-8.9-bin.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/gradle-8.9-bin.zip" -d "$RUNNER_TEMP"
+      - name: Build APK and run unit tests
+        run: '"$RUNNER_TEMP/gradle-8.9/bin/gradle" --no-daemon :app:assembleDebug :app:testDebugUnitTest'
+      - name: Verify APK signature and prepare download
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$apk"
+          mkdir -p dist
+          cp "$apk" dist/Focus-Switch-v0.1.0.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Focus-Switch-v0.1.0-APK
+          path: dist/Focus-Switch-v0.1.0.apk
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Focus-Switch-v0.1.0-APK
+          path: dist
+      - name: Publish first installable build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view v0.1.0 >/dev/null 2>&1; then
+            echo "v0.1.0 already exists. This build is available from the Actions artifact."
+            exit 0
+          fi
+          gh release create v0.1.0 dist/Focus-Switch-v0.1.0.apk \
+            --target "$GITHUB_SHA" \
+            --title "Focus Switch 0.1.0" \
+            --notes "First test build for Android. Open Focus Switch and enable its Accessibility service, then add the widget from your home screen. The APK uses a debug signing key. Galaxy A17 and YouTube behavior require device testing."
+

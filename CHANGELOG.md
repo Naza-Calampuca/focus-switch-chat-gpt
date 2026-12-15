@@ -1,0 +1,10 @@
+# Changelog
+
+## 0.1.0
+
+- Add persistent Work Mode and Free Time with shared state across the app, widget, and Quick Settings tile.
+- Add an installed-app picker, default social app selections, and a blocking screen with an editable motivational message.
+- Add the compact one-tap home screen widget and animated in-app switch.
+- Add experimental YouTube Home, Shorts, and Explore rules with a native search shortcut when the action is exposed.
+- Add light, dark and system appearance, permission guidance, and settings preview.
+- Add Windows build and Galaxy A17 setup instructions, classification unit tests, and a manual checklist.

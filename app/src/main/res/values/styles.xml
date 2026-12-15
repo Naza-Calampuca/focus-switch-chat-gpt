@@ -1,0 +1,16 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">#008055</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="AppThemeDark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">#80E5B7</item>
+    </style>
+    <string name="app_name">Focus Switch</string>
+    <string name="service_description">Focus Switch reads the active app and uses visible YouTube screen controls to apply your selected restrictions during Work Mode. Nothing is sent or recorded.</string>
+    <string name="widget_description">Switch between Work Mode and Free Time.</string>
+</resources>
