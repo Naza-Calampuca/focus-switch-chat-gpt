@@ -107,6 +107,16 @@ fi
 echo "Work Mode blocked $target"
 
 adb shell am start -W -n "$package/.MainActivity"
+for attempt in {1..12}; do
+    if ! has_blocker; then
+        break
+    fi
+    sleep 0.5
+done
+if has_blocker; then
+    echo "The blocker did not clear when returning to Focus Switch" >&2
+    exit 1
+fi
 adb shell input tap "$switch_x" "$switch_y"
 check_mode false
 adb shell monkey -p "$target" -c android.intent.category.LAUNCHER 1
